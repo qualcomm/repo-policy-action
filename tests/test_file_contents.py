@@ -15,6 +15,7 @@ from src.reporter import Reporter
 from src.rules.file_contents import (
     _compile_skip_patterns,
     _file_contains,
+    _find_files,
     _should_skip_path,
     run,
 )
@@ -193,6 +194,72 @@ class TestFileContentsRule(unittest.TestCase):
             reporter=self.reporter,
         )
         self.assertTrue(result.passed)
+
+    def test_source_in_dot_directory_is_discovered_and_reported(self) -> None:
+        """Issue #35: globbing finds dot-directory source with missing headers."""
+        with tempfile.TemporaryDirectory() as repo:
+            root = Path(repo)
+            files = {
+                ".github/lava/render.py": (
+                    "# SPDX-License-Identifier: BSD-3-Clause\n"
+                ),
+                "src/main.py": (
+                    "# Copyright Qualcomm\n"
+                    "# SPDX-License-Identifier: BSD-3-Clause\n"
+                ),
+                ".git/hooks/helper.py": "print('internal hook')\n",
+            }
+            for rel_path, content in files.items():
+                path = root / rel_path
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+            discovered = {
+                str(path.relative_to(root))
+                for path in _find_files(root, ["**/*.py"])
+            }
+            self.assertEqual(
+                discovered, {".github/lava/render.py", "src/main.py"}
+            )
+            result = run(
+                repo_path=repo,
+                rule_name="source-license-headers-exist",
+                level="error",
+                options={
+                    "globsAll": ["**/*.py"],
+                    "patterns": ["Copyright", "SPDX-License-Identifier"],
+                    "lineCount": 5,
+                },
+                reporter=Reporter(),
+            )
+            self.assertFalse(result.passed)
+            self.assertEqual(result.file_path, ".github/lava/render.py")
+            self.assertEqual(result.level, "error")
+            self.assertIn("'Copyright' not found", result.message)
+
+    def test_source_in_dot_directory_with_complete_header_passes(self) -> None:
+        """Issue #35: discovered dot-directory source can satisfy the policy."""
+        with tempfile.TemporaryDirectory() as repo:
+            root = Path(repo)
+            path = root / "src" / ".tools" / "helper.py"
+            path.parent.mkdir(parents=True)
+            path.write_text(
+                "# Copyright Qualcomm\n"
+                "# SPDX-License-Identifier: BSD-3-Clause\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(_find_files(root, ["**/*.py"]), [path])
+            result = run(
+                repo_path=repo,
+                rule_name="source-license-headers-exist",
+                level="error",
+                options={
+                    "globsAll": ["**/*.py"],
+                    "patterns": ["Copyright", "SPDX-License-Identifier"],
+                    "lineCount": 5,
+                },
+                reporter=Reporter(),
+            )
+            self.assertTrue(result.passed)
 
     def test_skip_paths_matching_extension(self):
         """Files with a skipped extension are not checked."""
