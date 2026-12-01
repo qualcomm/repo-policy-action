@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +14,7 @@ from src.gitignore import load_gitignore_matcher
 from src.reporter import Reporter
 from src.rules.file_contents import (
     _compile_skip_patterns,
+    _file_contains,
     _should_skip_path,
     run,
 )
@@ -101,6 +103,47 @@ class TestFileContentsRule(unittest.TestCase):
             reporter=self.reporter,
         )
         self.assertFalse(result.passed)
+
+    def test_no_newline_file_is_fully_read(self) -> None:
+        """Issue #34: a line limit still reads the final bytes of one line."""
+        content = (
+            'Search.setIndex({"data":"'
+            + "x" * (400 * 1024)
+            + '"});/* Copyright Qualcomm */'
+        )
+        self.assertNotIn("\n", content)
+        with tempfile.TemporaryDirectory() as repo:
+            path = Path(repo) / "searchindex.js"
+            path.write_text(content, encoding="utf-8")
+            pattern = re.compile(r"Copyright Qualcomm \*/$")
+            for line_count in (None, 1):
+                with self.subTest(line_count=line_count):
+                    self.assertTrue(_file_contains(path, pattern, line_count))
+
+    def test_no_newline_file_missing_header_is_reported(self) -> None:
+        """Issue #34: non-empty files without newlines are checked."""
+        content = 'Search.setIndex({"data":"' + "x" * (400 * 1024) + '"});'
+        self.assertNotIn("\n", content)
+        with tempfile.TemporaryDirectory() as repo:
+            path = Path(repo) / "docs" / "searchindex.js"
+            path.parent.mkdir()
+            path.write_text(content, encoding="utf-8")
+            for line_count in (None, 1):
+                with self.subTest(line_count=line_count):
+                    result = run(
+                        repo_path=repo,
+                        rule_name="source-license-headers-exist",
+                        level="error",
+                        options={
+                            "globsAll": ["**/*.js"],
+                            "content": "Copyright",
+                            "lineCount": line_count,
+                        },
+                        reporter=Reporter(),
+                    )
+                    self.assertFalse(result.passed)
+                    self.assertEqual(result.file_path, "docs/searchindex.js")
+                    self.assertEqual(result.level, "error")
 
     def test_no_matching_files_with_fail_on_non_existent(self):
         """fail-on-non-existent causes failure when no files match."""
