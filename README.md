@@ -6,7 +6,7 @@ A GitHub composite action that enforces repository policy checks for Qualcomm op
 
 ### Why this exists
 
-Qualcomm's reusable workflow suite (`qualcomm/reusable-workflows`) previously used `todogroup/repolinter-action@v1` to enforce repository best-practice standards across open-source projects. That tool is now archived, carries known CVEs in its npm dependency chain, and has had no active development since 2021. This action is its purpose-built replacement.
+Qualcomm's reusable workflow suite ([`qcom-reusable-workflows`](https://github.com/qualcomm/qcom-reusable-workflows)) previously used `todogroup/repolinter-action@v1` to enforce repository best-practice standards across open-source projects. That tool is now archived, carries known CVEs in its npm dependency chain, and has had no active development since 2021. This action is its purpose-built replacement.
 
 Rather than forking and maintaining the original Node.js codebase, we implemented the subset of checks Qualcomm actually uses in Python — a language already familiar to the majority of contributors on the team. We also took the opportunity to drop checks that are already covered by other actions in the Qualcomm reusable workflow suite (see [Rule Coverage](#rule-coverage) below).
 
@@ -106,7 +106,7 @@ for the verified migration comparison.
     config_url: https://raw.githubusercontent.com/qualcomm/.github/main/repolint.json
 ```
 
-This action is typically called via the `reusable-repolinter-check.yml` reusable workflow in `qualcomm/reusable-workflows` rather than directly.
+This action is typically called via the [`reusable-repolinter-check.yml`](https://github.com/qualcomm/qcom-reusable-workflows/blob/main/.github/workflows/reusable-repolinter-check.yml) workflow in `qcom-reusable-workflows` rather than directly.
 
 ### Inputs
 
