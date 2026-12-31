@@ -13,8 +13,12 @@ choosing-what-your-workflow-does/workflow-commands-for-github-actions
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass
+from pathlib import Path
+
+import click
 
 logger = logging.getLogger(__name__)
 
@@ -159,6 +163,31 @@ class Reporter:
         """
         print(f"::warning title=repo-policy-action::{message}")
         logger.warning(message)
+
+    def write_json(self, results: list[RuleResult], path: Path) -> None:
+        """Write one entry per evaluated rule without replacing files."""
+        entries = {}
+        for result in results:
+            entry = entries.setdefault(
+                result.rule_name,
+                {"id": result.rule_name, "result": "pass", "files": set()},
+            )
+            if not result.passed:
+                entry["result"] = "fail"
+                if result.file_path is not None:
+                    entry["files"].add(result.file_path)
+
+        report = [
+            {**entry, "files": sorted(entry["files"])}
+            for entry in entries.values()
+        ]
+        try:
+            with path.open("x", encoding="utf-8") as output:
+                output.write(json.dumps(report, indent=2) + "\n")
+        except OSError as exc:
+            raise click.ClickException(
+                f"Could not write JSON report: {exc}"
+            ) from exc
 
     def summary(self, results: list[RuleResult]) -> None:
         """Print a human-readable summary of all rule results.

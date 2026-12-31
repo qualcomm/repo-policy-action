@@ -116,6 +116,7 @@ This action is typically called via the [`reusable-repolinter-check.yml`](https:
 | `config_url` | No | Qualcomm default config URL | URL to fetch the default policy config from if no local config is found |
 | `fail-on-error` | No | `true` | Exit non-zero when any `error`-level rule fails |
 | `fail-on-warning` | No | `false` | Exit non-zero when any `warning`-level rule fails |
+| `report-path` | No | | Write JSON results to a new file |
 | `respect-gitignore` | No | `true` | Skip files and directories matched by the repository's `.gitignore` files when evaluating rules |
 
 ### `.gitignore` handling
@@ -233,6 +234,15 @@ uv run src/main.py --repo-path /path/to/your/repo   # with uv
 python3 src/main.py --repo-path /path/to/your/repo  # with an activated venv
 ```
 
+### Write a JSON report
+
+Set the action input `report-path` or pass `--report-path policy-results.json`
+on the command line. The destination must be a new file in an existing
+directory. The report is a JSON array with one entry per evaluated rule.
+Each entry has an `id`, a `result` of `pass` or `fail`, and a `files` list
+of repository-relative paths when individual files were flagged. The report
+is written even when policy failures cause a nonzero exit.
+
 ### Run tests
 
 ```bash
@@ -319,8 +329,6 @@ patterns are still applied.
 **Expanded language detection.** The current extension-counting heuristic will be replaced with a more accurate detection approach, potentially leveraging the GitHub Linguist data directly via the API, for better conditional rule triggering on mixed-language repos.
 
 **Per-rule suppressions.** Allow individual rules to be suppressed inline (e.g. via a comment in the config) with a required justification string, rather than requiring a full config override file. This reduces the overhead for repos that have a legitimate reason to deviate from one specific rule.
-
-**Structured JSON output.** Optionally emit a machine-readable JSON results file (in addition to GitHub Annotations) for integration with dashboards, compliance reporting tools, or downstream workflow steps.
 
 ---
 
