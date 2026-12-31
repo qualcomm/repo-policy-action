@@ -22,6 +22,9 @@ inputs:
     description: Skip files and directories matched by the repository's .gitignore files when evaluating rules.
     default: 'true'
     required: false
+  report-path:
+    description: Optional path to a new JSON report file, relative to the workspace or absolute.
+    required: false
 
 runs:
   using: composite
@@ -38,6 +41,9 @@ runs:
       shell: bash
       run: |
         args=(--repo-path "$GITHUB_WORKSPACE" --config-url "$CONFIG_URL")
+        if [[ -n "$REPORT_PATH" ]]; then
+          args+=(--report-path "$REPORT_PATH")
+        fi
         if [[ -n "$CONFIG_FILE" ]]; then
           args+=(--config-file "$CONFIG_FILE")
         fi
@@ -60,6 +66,7 @@ runs:
       env:
         ACTION_PATH: ${{ github.action_path }}
         PYTHONPATH: ${{ github.action_path }}/src
+        REPORT_PATH: ${{ inputs.report-path }}
         CONFIG_URL: ${{ inputs.config_url }}
         CONFIG_FILE: ${{ inputs.config_file }}
         FAIL_ON_ERROR: ${{ inputs.fail-on-error }}

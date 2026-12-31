@@ -71,13 +71,20 @@ _DEFAULT_CONFIG_URL = (
         ".gitignore files when evaluating rules."
     ),
 )
-def main(
+@click.option(
+    "--report-path",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Write a JSON report to a new file.",
+)
+def main(  # pylint: disable=too-many-arguments
     repo_path: str,
     config_file: str | None,
     config_url: str,
     fail_on_error: bool,
     fail_on_warning: bool,
     respect_gitignore: bool,
+    *,
+    report_path: Path | None = None,
 ) -> None:
     """Enforce repository policy standards for Qualcomm open-source projects."""
     logging.basicConfig(
@@ -114,6 +121,8 @@ def main(
     warnings = [r for r in results if r.level == "warning" and not r.passed]
 
     reporter.summary(results)
+    if report_path is not None:
+        reporter.write_json(results, report_path)
 
     if errors and fail_on_error:
         sys.exit(1)

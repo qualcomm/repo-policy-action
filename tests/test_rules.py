@@ -10,7 +10,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from click.testing import CliRunner
+
 from src.language_detector import detect_languages
+from src.main import main
 from src.reporter import Reporter
 from src.rules import run_all_rules
 
@@ -485,6 +488,54 @@ class TestContentRuleSkipPatterns(unittest.TestCase):
                         self.assertFalse(results[0].passed)
                         self.assertEqual(results[0].level, "error")
                         self.assertEqual(results[0].file_path, "src/missing.ts")
+
+
+def test_cli_writes_json_report_on_policy_failure(tmp_path):
+    (tmp_path / "README.md").touch()
+    config = tmp_path / "policy.json"
+    for name in ("b.py", "a.py"):
+        (tmp_path / name).write_text("print(1)\n", encoding="utf-8")
+    rules = {
+        **_MINIMAL_CONFIG["rules"],
+        "header": {
+            "level": "warning",
+            "rule": {
+                "type": "file-starts-with",
+                "options": {
+                    "globsAll": ["*.py"],
+                    "patterns": ["Copyright"],
+                    "lineCount": 1,
+                },
+            },
+        },
+    }
+    config.write_text(
+        json.dumps({"version": 2, "rules": rules}), encoding="utf-8"
+    )
+    report = tmp_path / "policy results.json"
+    args = [
+        "--repo-path",
+        str(tmp_path),
+        "--config-file",
+        str(config),
+        "--report-path",
+        str(report),
+    ]
+
+    result = CliRunner().invoke(main, args)
+
+    assert result.exit_code == 1
+    assert "Policy Violation: license-file-exists" in result.output
+    assert json.loads(report.read_text(encoding="utf-8")) == [
+        {"id": "license-file-exists", "result": "fail", "files": []},
+        {"id": "readme-file-exists", "result": "pass", "files": []},
+        {"id": "header", "result": "fail", "files": ["a.py", "b.py"]},
+    ]
+    original_report = report.read_bytes()
+    retry = CliRunner().invoke(main, args)
+    assert retry.exit_code == 1
+    assert "Could not write JSON report" in retry.output
+    assert report.read_bytes() == original_report
 
 
 if __name__ == "__main__":
